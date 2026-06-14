@@ -1,0 +1,100 @@
+-- PostgreSQL schema for MyPlace.
+-- Create database "myplace" in pgAdmin first, then run this script inside that database.
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'user_role') THEN
+    CREATE TYPE user_role AS ENUM ('user', 'admin');
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  email VARCHAR(120) NOT NULL UNIQUE,
+  phone VARCHAR(30),
+  address VARCHAR(255),
+  "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS auth (
+  id SERIAL PRIMARY KEY,
+  "userId" INT NOT NULL REFERENCES users(id),
+  "passwordHash" VARCHAR(255) NOT NULL,
+  "isBlocked" BOOLEAN NOT NULL DEFAULT FALSE,
+  role user_role NOT NULL DEFAULT 'user',
+  "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS todos (
+  id SERIAL PRIMARY KEY,
+  "userId" INT NOT NULL REFERENCES users(id),
+  title VARCHAR(255) NOT NULL,
+  completed BOOLEAN NOT NULL DEFAULT FALSE,
+  "isDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+  "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS posts (
+  id SERIAL PRIMARY KEY,
+  "userId" INT NOT NULL REFERENCES users(id),
+  title VARCHAR(255) NOT NULL,
+  body TEXT NOT NULL,
+  "isDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+  "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+  id SERIAL PRIMARY KEY,
+  "postId" INT NOT NULL REFERENCES posts(id),
+  "userId" INT NOT NULL REFERENCES users(id),
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(120) NOT NULL,
+  body TEXT NOT NULL,
+  "isDeleted" BOOLEAN NOT NULL DEFAULT FALSE,
+  "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE OR REPLACE FUNCTION touch_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW."updatedAt" = CURRENT_TIMESTAMP;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_users_touch_updated_at ON users;
+CREATE TRIGGER trg_users_touch_updated_at
+BEFORE UPDATE ON users
+FOR EACH ROW
+EXECUTE FUNCTION touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_auth_touch_updated_at ON auth;
+CREATE TRIGGER trg_auth_touch_updated_at
+BEFORE UPDATE ON auth
+FOR EACH ROW
+EXECUTE FUNCTION touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_todos_touch_updated_at ON todos;
+CREATE TRIGGER trg_todos_touch_updated_at
+BEFORE UPDATE ON todos
+FOR EACH ROW
+EXECUTE FUNCTION touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_posts_touch_updated_at ON posts;
+CREATE TRIGGER trg_posts_touch_updated_at
+BEFORE UPDATE ON posts
+FOR EACH ROW
+EXECUTE FUNCTION touch_updated_at();
+
+DROP TRIGGER IF EXISTS trg_comments_touch_updated_at ON comments;
+CREATE TRIGGER trg_comments_touch_updated_at
+BEFORE UPDATE ON comments
+FOR EACH ROW
+EXECUTE FUNCTION touch_updated_at();
